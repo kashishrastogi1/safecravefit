@@ -262,3 +262,72 @@ export async function getRecipeInstructions(recipeId: string) {
     return { instructions: [] }
   }
 }
+/* -------------------------------------------------- */
+/* 🍅 RECIPE DETAILS (INGREDIENTS) */
+/* -------------------------------------------------- */
+
+export async function getRecipeDetails(recipeId: string) {
+  try {
+    console.log("DETAILS REQUEST:", recipeId)
+
+    const res = await fetch(
+      `https://api.foodoscope.com/recipe2-api/search-recipe/${recipeId}`,
+      {
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${API_KEY}`,
+        },
+      }
+    )
+
+    if (!res.ok) throw new Error('Recipe Details API failed')
+
+    const data = await res.json()
+
+    console.log("DETAILS RAW:", data)
+
+    return {
+      recipe: data?.recipe || null,
+      ingredients: data?.ingredients || [],
+    }
+
+  } catch (error) {
+    console.error("Details ERROR:", error)
+
+    return {
+      recipe: null,
+      ingredients: [],
+    }
+  }
+}
+/* -------------------------------------------------- */
+/* 🌶 FLAVORDB → TASTE THRESHOLD */
+/* -------------------------------------------------- */
+
+export async function getTasteThreshold(value: string) {
+  try {
+    console.log("FLAVORDB REQUEST:", value)
+
+    const res = await fetch(
+      `https://api.foodoscope.com/flavordb/properties/taste-threshold?values=${value}`,
+      {
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${API_KEY}`,
+        },
+      }
+    )
+
+    if (!res.ok) throw new Error('FlavorDB API failed')
+
+    const data = await res.json()
+
+    console.log("FLAVORDB RAW:", data)
+
+    return data?.content?.[0] || null
+
+  } catch (error) {
+    console.error("FlavorDB ERROR:", error)
+    return null
+  }
+}

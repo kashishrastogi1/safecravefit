@@ -283,7 +283,8 @@
 'use client'
 
 let RECIPES_CACHE:any[] = []
-
+let DETAILS_CACHE:any = {}
+let INSTRUCTIONS_CACHE:any = {}
 import { useState, useEffect, useCallback } from 'react'
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
@@ -292,6 +293,7 @@ import { ArrowLeft, Zap, Leaf } from 'lucide-react'
 import {
   getRecipesInfo,
   getRecipeInstructions,
+  getRecipeDetails,
 } from '@/lib/api'
 
 import { FoodDetailModal } from '@/components/recommendationfood-detail-modal'
@@ -381,6 +383,20 @@ export function RecommendationsScreen({
   /* -------------------------------------------------- */
   /* ⭐ Ranking Engine */
   /* -------------------------------------------------- */
+  const parseTasteProfile = (tasteText:string) => {
+
+  if (!tasteText) return {}
+
+  const text = tasteText.toLowerCase()
+
+  return {
+    sweet: text.includes('sweet'),
+    spicy: text.includes('spicy'),
+    salty: text.includes('salty'),
+    bitter: text.includes('bitter'),
+    umami: text.includes('umami'),
+  }
+}
 
   const scoreRecipe = (recipe:any) => {
 
@@ -439,25 +455,29 @@ export function RecommendationsScreen({
 
       const MIN_RECIPES = 10
 
-     if (RECIPES_CACHE.length === 0) {
+if (RECIPES_CACHE.length === 0) {
 
   console.log("LOADING CACHE...")
 
   let combined:any[] = []
 
-  for (let page = 1; page <= 20; page++) {
+  for (let page = 1; page <= 5; page++) {
 
     console.log("FETCH PAGE:", page)
 
     const data = await getRecipesInfo(page, 100)
 
     combined = [...combined, ...(data.recipes || [])]
+
+    /* ⭐ POLITE API DELAY */
+    await new Promise(r => setTimeout(r, 300))
   }
 
   RECIPES_CACHE = combined
 
   console.log("CACHE SIZE:", RECIPES_CACHE.length)
 }
+
 
       else {
         console.log("USING CACHE 😌")
@@ -491,30 +511,59 @@ export function RecommendationsScreen({
   /* ⭐ Click Handler */
   /* -------------------------------------------------- */
 
-  const handleRecipeClick = async (recipe:any) => {
+const handleRecipeClick = async (recipe:any) => {
 
-    console.log("CLICKED:", recipe)
+  console.log("CLICKED:", recipe)
 
-    setLoading(true)
+  setLoading(true)
 
-    const instructionsData = await getRecipeInstructions(recipe.id)
+  let instructionsData
+  let detailsData
 
-    const fullRecipe = {
-      id: recipe.id,
-      name: recipe.title,
-      image: '/placeholder.svg',
+  /* ✅ Instructions Cache */
+  if (INSTRUCTIONS_CACHE[recipe.id]) {
 
-      prepTime: recipe.prepTime,
-      calories: recipe.calories,
-      protein: recipe.protein,
-
-      instructions: instructionsData.instructions,
-    }
-
-    setSelectedRecipe(fullRecipe)
-
-    setLoading(false)
+    instructionsData = INSTRUCTIONS_CACHE[recipe.id]
   }
+  else {
+
+    instructionsData = await getRecipeInstructions(recipe.id)
+    INSTRUCTIONS_CACHE[recipe.id] = instructionsData
+  }
+
+  /* ✅ Details Cache */
+  if (DETAILS_CACHE[recipe.id]) {
+
+    detailsData = DETAILS_CACHE[recipe.id]
+  }
+  else {
+
+    detailsData = await getRecipeDetails(recipe.id)
+    DETAILS_CACHE[recipe.id] = detailsData
+  }
+
+  const fullRecipe = {
+    id: recipe.id,
+    name: recipe.title,
+    image: '/placeholder.svg',
+
+    prepTime: recipe.prepTime,
+    calories: recipe.calories,
+    protein: recipe.protein,
+
+    instructions: instructionsData.instructions,
+
+    ingredients: detailsData.ingredients.map(
+      (ing:any) => ing.ingredient
+    ),
+  }
+
+  setSelectedRecipe(fullRecipe)
+
+  setLoading(false)
+}
+
+
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-background via-background to-primary/3 flex flex-col">
